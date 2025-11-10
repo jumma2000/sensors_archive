@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <!-- التأكد من وجود meta viewport وهو الأساسي للتجاوب -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مدير حساسات وأكواد السيارة</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* إعدادات الجسم الأساسية */
+        body {
+            font-family: 'Inter', 'sans-serif';
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .main-content {
+            flex: 1; 
+        }
+
+        /* إخفاء أزرار البحث الافتراضية في حقول الإدخال */
+        input[type="search"]::-webkit-search-decoration,
+        input[type="search"]::-webkit-search-cancel-button,
+        input[type="search"]::-webkit-search-results-button,
+        input[type="search"]::-webkit-search-results-decoration {
+            -webkit-appearance: none;
+        }
+
+        /* تصميم شاشة التأكيد (Modal) - تم استخدام flex/justify/align لتوسيطها */
+        .modal {
+            display: none; /* مخفي افتراضياً */
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6); /* خلفية معتمة أكثر */
+            justify-content: center;
+            align-items: center;
+            padding: 1rem; /* إضافة padding لتجنب التصاق المحتوى بحافة الشاشة على الموبايل */
+        }
+        .modal-content {
+            background-color: #fefefe;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            width: 100%; /* استخدام عرض كامل على الموبايل */
+            max-width: 400px; /* تحديد أقصى عرض على الشاشات الكبيرة */
+        }
+        .modal-buttons {
+            display: flex;
+            flex-direction: column; /* جعل الأزرار فوق بعضها على الموبايل */
+            gap: 12px;
+            margin-top: 20px;
+        }
+        /* تغيير الأزرار لتكون في صف واحد على الشاشات الأكبر */
+        @media (min-width: 640px) {
+            .modal-buttons {
+                flex-direction: row;
+                justify-content: center;
+            }
+        }
+
+        /* تخصيص إضافي لزر الحذف ليكون دائرياً وأكثر وضوحاً */
+        .delete-btn-card {
+            top: 10px;
+            left: 10px;
+            background-color: rgba(255, 0, 0, 0.1);
+            border-radius: 50%;
+            transition: all 0.2s;
+        }
+        .delete-btn-card:hover {
+            background-color: rgba(255, 0, 0, 0.2);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900">
+
+    <!-- 1. شريط التنقل (Navbar) -->
+    <nav class="bg-blue-700 shadow-lg sticky top-0 z-50">
+        <!-- استخدام p-3 بدلاً من p-4 وإزالة max-w-4xl من هنا لتركيزها في المحتوى -->
+        <div class="container mx-auto p-3 flex justify-between items-center max-w-4xl">
+            <div class="text-white text-lg sm:text-xl font-bold">
+                مدير حساسات وأكواد السيارة
+            </div>
+            <!-- إخفاء النص الصغير على شاشات xs الصغيرة جداً -->
+            <div class="text-white text-xs opacity-80 hidden sm:block">
+                أداة الصيانة الذاتية
+            </div>
+        </div>
+    </nav>
+
+    <!-- المحتوى الرئيسي (Main Content) -->
+    <div class="main-content container mx-auto p-4 max-w-4xl">
+        
+        <!-- تنبيه المعلومات العامة -->
+        <div class="mb-4 p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 rounded-lg text-sm sm:text-base" role="alert">
+            <p><strong>ملاحظة:</strong> أدخل اسم حساس (مثل "حساس كرنك") أو كود عطل (مثل "P0171") واضغط "إضافة".</p>
+        </div>
+
+        <!-- 1. نموذج إضافة حساس جديد -->
+        <form id="addSensorForm" class="mb-6 bg-white p-4 sm:p-6 rounded-xl shadow-lg border border-gray-200">
+            <h2 class="text-lg sm:text-xl font-semibold mb-4 text-gray-700">إضافة حساس أو كود جديد</h2>
+            <!-- فئة flex-col على الموبايل و flex-row على الشاشات الصغيرة فما فوق -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="newSensorNameInput" placeholder="اكتب اسم الحساس أو الكود (P0171)..."
+                        class="flex-grow p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-base" required>
+                <!-- تعديل حجم الخط والـ padding للأزرار -->
+                <button type="submit"
+                        class="px-6 py-3 bg-green-600 text-white text-base font-semibold rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-opacity-75 transition-colors duration-200 w-full sm:w-auto">
+                    إضافة
+                </button>
+            </div>
+        </form>
+
+        <!-- 2. شريط البحث -->
+        <div class="mb-6">
+            <input type="search" id="searchInput" 
+                    placeholder="ابحث عن حساس أو كود محفوظ..." 
+                    class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-base">
+        </div>
+
+        <!-- 3. حاوية عرض الحساسات (تم تثبيت grid-cols-1 ليكون متجاوباً تلقائياً) -->
+        <div id="sensorList" class="grid grid-cols-1 gap-4 sm:gap-6">
+            <!-- سيتم ملء البطاقات هنا بواسطة JavaScript -->
+        </div>
+
+    </div>
+
+    <!-- 4. شاشة تأكيد الحذف (Modal) -->
+    <div id="confirmationModal" class="modal">
+        <div class="modal-content">
+            <h3 class="text-xl sm:text-2xl font-bold mb-4 text-gray-800">تأكيد الحذف</h3>
+            <p id="modalSensorName" class="text-base sm:text-lg text-gray-700">هل أنت متأكد أنك تريد حذف بيانات:</p>
+            <p id="modalSensorNameTarget" class="text-lg sm:text-xl font-extrabold text-red-600 mt-2"></p>
+            <div class="modal-buttons">
+                <!-- أزرار الحذف في صف واحد على الشاشات الكبيرة وعمود على الموبايل -->
+                <button id="cancelDeleteBtn" 
+                        class="px-4 py-3 sm:py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg hover:bg-gray-400 transition-colors w-full sm:w-auto">
+                    إلغاء
+                </button>
+                <button id="confirmDeleteBtn"
+                        class="px-4 py-3 sm:py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 transition-colors w-full sm:w-auto">
+                    تأكيد الحذف
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. التذييل (Footer) -->
+    <footer class="bg-gray-800 text-white mt-8">
+        <div class="container mx-auto p-4 text-center max-w-4xl">
+            <p class="text-xs sm:text-sm mb-2">تم التطوير بواسطة: **جمعة علي عبد الرحمن**</p>
+            <p class="text-xs sm:text-sm">
+                للتواصل عبر واتساب: 
+                <!-- استخدام dir="ltr" لضمان عرض الرقم بشكل صحيح -->
+                <a href="https://wa.me/968911313949" target="_blank" class="text-green-400 hover:text-green-300 font-medium transition-colors duration-200" dir="ltr">
+                    +968 911313949 
+                    <!-- أيقونة الواتساب (SVG) -->
+                    <svg class="inline w-4 h-4 mb-1" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" role="img">
+                        <path d="M12.04 2a10 10 0 0 0-8.98 14.62l-1.07 3.86a.5.5 0 0 0 .61.61l3.86-1.07A10 10 0 1 0 12.04 2zm5.41 13.91l-.22.13c-1.4 1.4-3.52 2.1-5.6 2.1-2.12 0-4.2-.7-5.8-2.26a8 8 0 0 1-2.26-5.8 8 8 0 0 1 2.26-5.8 8 8 0 0 1 11.6 10.42l-.22.13zM16.5 12.2a.86.86 0 0 0-1.25-1.2l-2.06 2.06a.54.54 0 0 1-.76 0L10.3 11.8a.86.86 0 0 0-1.25 1.2l1.6 1.6a2.08 2.08 0 0 0 2.94 0l2.5-2.5a.86.86 0 0 0 0-1.2z"/>
+                    </svg>
+                </a>
+            </p>
+            <p class="text-xs text-gray-500 mt-2">&copy; 2024 جميع الحقوق محفوظة.</p>
+        </div>
+    </footer>
+
+
+    <script>
+        // البيانات الافتراضية (فقط لأول مرة)
+        const defaultSensors = [
+            { id: 'maf', name: 'حساس الكتلة الهوائية (Mass Air flow)' },
+            { id: 'map', name: 'حساس MAP (Air sens)' },
+            { id: 'o2', name: 'حساس الأكسجين (Oxygen O2 sensor)' }
+        ];
+
+        const defaultSensorData = {
+            'maf': { func: 'يقيس كمية (كتلة) الهواء الداخلة إلى المحرك.', faults: 'ضعف عزم، زيادة صرف وقود، دخان أسود.', test: 'فحص بالكمبيوتر (Scan Tool) لمراقبة القراءة (g/s).' },
+            'map': { func: 'يقيس الضغط داخل مجمع السحب (Manifold) ليعرف الكمبيوتر "الحمل" على المحرك.', faults: 'صرف وقود عالي، دخان أسود، ضعف تسارع.', test: 'فحص خراطيم الهواء، فحص الفولتية بالملتيميتر.' },
+            'o2': { func: 'يقيس نسبة الأكسجين في غازات العادم لضبط نسبة الهواء والوقود.', faults: 'زيادة كبيرة في صرف الوقود، إضاءة لمبة "Check Engine".', test: 'فحص بالكمبيوتر لمراقبة تأرجح الفولتية.' }
+        };
+
+        // --- إضافة قاعدة بيانات الأكواد (من الكود الأصلي) ---
+        const sensorCodeDatabase = {
+            'P0171': {
+                name: 'P0171 - System Too Lean (Bank 1)', 
+                func: 'يشير إلى أن نسبة الهواء إلى الوقود "فقيرة" (هواء أكثر من اللازم أو وقود أقل من اللازم) في البنك 1 من المحرك.',
+                faults: 'ضعف عزم، تقطيع (Tisfa)، إضاءة لمبة Check Engine، صعوبة في التشغيل.',
+                test: 'فحص تسريب هواء (فاكيوم) في مجمع السحب، فحص حساس الكتلة الهوائية (MAF)، فحص ضغط الوقود، فحص بخاخات الوقود.'
+            },
+            'P0172': {
+                name: 'P0172 - System Too Rich (Bank 1)',
+                func: 'يشير إلى أن نسبة الهواء إلى الوقود "غنية" (وقود أكثر من اللازم أو هواء أقل من اللازم) في البنك 1.',
+                faults: 'دخان أسود من العادم، صرف وقود عالي، ضعف أداء، إضاءة لمبة Check Engine.',
+                test: 'فحص حساس الكتلة الهوائية (MAF)، فحص حساس الأكسجين (O2)، فحص بخاخات الوقود (قد يكون أحدها يسرب).'
+            },
+            'P0300': {
+                name: 'P0300 - Random/Multiple Misfire Detected',
+                func: 'يشير إلى حدوث "Misfire" (احتراق غير كامل) في أسطوانة واحدة أو أكثر بشكل عشوائي.',
+                faults: 'رجفة واضحة في المحرك (خاصة عند التوقف)، ضعف عزم شديد، إضاءة لمبة Check Engine (قد تومض).',
+                test: 'فحص البواجي (Spark Plugs)، فحص الكويلات (Ignition Coils)، فحص ضغط الأسطوانات (Compression)، فحص نظام الوقود.'
+            }
+        };
+        // --- نهاية قاعدة بيانات الأكواد ---
+
+
+        // متغير عام ليحمل قائمة الحساسات
+        let masterSensorList = [];
+
+        // جلب العناصر
+        const sensorListContainer = document.getElementById('sensorList');
+        const searchInput = document.getElementById('searchInput');
+        const addSensorForm = document.getElementById('addSensorForm');
+        const newSensorNameInput = document.getElementById('newSensorNameInput');
+        
+        // عناصر شاشة التأكيد
+        const confirmationModal = document.getElementById('confirmationModal');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+        const modalSensorNameTarget = document.getElementById('modalSensorNameTarget');
+
+        // --- 1. وظيفة تحميل الحساسات ---
+        function loadSensorsFromStorage() {
+            const storedSensors = localStorage.getItem('masterSensorList');
+            if (storedSensors) {
+                masterSensorList = JSON.parse(storedSensors);
+            } else {
+                // أول مرة يفتح فيها البرنامج: تحميل البيانات الافتراضية
+                masterSensorList = defaultSensors;
+                // وحفظ بيانات الأمثلة الافتراضية
+                defaultSensors.forEach(sensor => {
+                    const data = defaultSensorData[sensor.id] || { func: '', faults: '', test: '' };
+                    localStorage.setItem(`${sensor.id}-function`, data.func);
+                    localStorage.setItem(`${sensor.id}-faults`, data.faults);
+                    localStorage.setItem(`${sensor.id}-test`, data.test);
+                });
+                // حفظ قائمة الحساسات الرئيسية
+                saveSensorsToStorage();
+            }
+        }
+
+        // --- 2. وظيفة حفظ قائمة الحساسات الرئيسية ---
+        function saveSensorsToStorage() {
+            localStorage.setItem('masterSensorList', JSON.stringify(masterSensorList));
+        }
+
+        // --- 3. وظيفة عرض الحساسات ---
+        function renderSensors(filter = '') {
+            sensorListContainer.innerHTML = ''; // إفراغ الحاوية
+            
+            const filteredSensors = masterSensorList.filter(sensor => 
+                sensor.name.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filteredSensors.length === 0) {
+                // استخدام col-span-full لضمان توسيط النص في أي تخطيط مستقبلي
+                sensorListContainer.innerHTML = `<p class="text-center text-gray-500 text-base col-span-full">لا توجد حساسات. قم بإضافة حساس جديد أو غيّر مصطلح البحث.</p>`;
+                return;
+            }
+
+            filteredSensors.forEach(sensor => {
+                const card = document.createElement('div');
+                // جعل البطاقة أكثر جاذبية باستخدام rounded-xl و hover:shadow-xl
+                card.className = 'bg-white p-4 sm:p-6 rounded-xl shadow-lg border border-gray-200 relative transition-shadow duration-300 hover:shadow-xl'; 
+                
+                const savedFunction = localStorage.getItem(`${sensor.id}-function`) || '';
+                const savedFaults = localStorage.getItem(`${sensor.id}-faults`) || '';
+                const savedTest = localStorage.getItem(`${sensor.id}-test`) || '';
+
+                card.innerHTML = `
+                    <!-- زر الحذف: يستخدم فئة CSS المخصصة للتصميم الدائري والموضع الثابت -->
+                    <button class="delete-btn absolute delete-btn-card text-red-600 hover:text-red-800 p-2" 
+                            data-id="${sensor.id}" data-name="${sensor.name.replace(/"/g, '&quot;')}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" role="img">
+                            <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"></path>
+                        </svg>
+                    </button>
+
+                    <h3 class="text-lg sm:text-xl font-bold mb-4 text-blue-700 ml-10">${sensor.name}</h3>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="${sensor.id}-function" class="block text-sm font-medium text-gray-700 mb-1">الوظيفة / الفائدة:</label>
+                            <!-- زيادة ارتفاع حقل الإدخال على الموبايل باستخدام p-3 -->
+                            <textarea id="${sensor.id}-function" rows="4" 
+                                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                                        >${savedFunction}</textarea>
+                        </div>
+                        <div>
+                            <label for="${sensor.id}-faults" class="block text-sm font-medium text-gray-700 mb-1">الأعطال الشائعة عند تلفه:</label>
+                            <textarea id="${sensor.id}-faults" rows="4" 
+                                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                                        >${savedFaults}</textarea>
+                        </div>
+                        <div>
+                            <label for="${sensor.id}-test" class="block text-sm font-medium text-gray-700 mb-1">طريقة الكشف / الفحص:</label>
+                            <textarea id="${sensor.id}-test" rows="4" 
+                                        class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm"
+                                        >${savedTest}</textarea>
+                        </div>
+                        <button data-id="${sensor.id}" 
+                                class="save-btn w-full px-4 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-75 transition-colors duration-200">
+                            حفظ التعديلات
+                        </button>
+                        <p data-id="status-${sensor.id}" class="text-green-600 text-sm text-center h-4 mt-1"></p>
+                    </div>
+                `;
+                sensorListContainer.appendChild(card);
+            });
+        }
+
+        // --- وظيفة إضافة حساس جديد (من الكود الأصلي) ---
+        function handleAddSensor(e) {
+            e.preventDefault(); // منع إرسال النموذج
+            // تنظيف النص وتحويله لحروف كبيرة للبحث في قاعدة الأكواد
+            const inputText = newSensorNameInput.value.trim().toUpperCase();
+            if (inputText === "") return; // لا تضف إذا كان الاسم فارغاً
+
+            const newId = 'sensor_' + Date.now(); // إنشاء ID فريد
+            let newSensor;
+            
+            // البحث في قاعدة بيانات الأكواد
+            if (sensorCodeDatabase.hasOwnProperty(inputText)) {
+                // وجدنا الكود!
+                const codeData = sensorCodeDatabase[inputText];
+                
+                newSensor = {
+                    id: newId,
+                    name: codeData.name // استخدام الاسم المعرف مسبقاً (مثل: P0171 - System Too Lean)
+                };
+                
+                // حفظ البيانات المعرفة مسبقاً مباشرة في localStorage
+                localStorage.setItem(`${newId}-function`, codeData.func);
+                localStorage.setItem(`${newId}-faults`, codeData.faults);
+                localStorage.setItem(`${newId}-test`, codeData.test);
+
+            } else {
+                // لم نجد الكود، تعامل معه كإضافة عادية (مثل "حساس كرنك")
+                newSensor = {
+                    id: newId,
+                    name: newSensorNameInput.value.trim() // استخدام الاسم الأصلي الذي أدخله المستخدم
+                };
+                // في هذه الحالة، ستكون الحقول فارغة ويجب على المستخدم ملؤها يدوياً
+                localStorage.setItem(`${newId}-function`, '');
+                localStorage.setItem(`${newId}-faults`, '');
+                localStorage.setItem(`${newId}-test`, '');
+            }
+
+            // التأكد من عدم إضافة حساس بنفس الاسم بالضبط مرة أخرى
+            const isDuplicate = masterSensorList.some(sensor => sensor.name.trim().toUpperCase() === newSensor.name.trim().toUpperCase());
+            if (isDuplicate) {
+                // يمكنك عرض رسالة خطأ هنا بدلاً من alert
+                console.error('Sensor or code already exists!');
+                newSensorNameInput.value = "";
+                return; 
+            }
+
+            // إضافته للقائمة الرئيسية
+            masterSensorList.unshift(newSensor); // unshift ليظهر في الأعلى
+            
+            // حفظ القائمة المحدثة
+            saveSensorsToStorage();
+            
+            // إعادة عرض القائمة (ستقوم renderSensors بقراءة البيانات من localStorage)
+            renderSensors(searchInput.value);
+
+            // تفريغ حقل الإدخال
+            newSensorNameInput.value = "";
+        }
+        // --- نهاية وظيفة الإضافة ---
+
+
+        // --- 5. معالجة النقرات داخل حاوية الحساسات (حفظ وتعديل) ---
+        function handleCardClick(e) {
+            // زر الحفظ
+            if (e.target.classList.contains('save-btn')) {
+                const sensorId = e.target.dataset.id;
+                
+                const functionVal = document.getElementById(`${sensorId}-function`)?.value || '';
+                const faultsVal = document.getElementById(`${sensorId}-faults`)?.value || '';
+                const testVal = document.getElementById(`${sensorId}-test`)?.value || '';
+                
+                localStorage.setItem(`${sensorId}-function`, functionVal);
+                localStorage.setItem(`${sensorId}-faults`, faultsVal);
+                localStorage.setItem(`${sensorId}-test`, testVal);
+
+                const statusMsg = document.querySelector(`[data-id="status-${sensorId}"]`);
+                if (statusMsg) {
+                    statusMsg.textContent = '✅ تم حفظ التعديلات بنجاح!';
+                    // مسح الرسالة بعد 3 ثواني
+                    setTimeout(() => { statusMsg.textContent = ''; }, 3000);
+                }
+                return;
+            }
+
+            // زر الحذف (أو الأيقونة)
+            const deleteButton = e.target.closest('.delete-btn');
+            if (deleteButton) {
+                const sensorId = deleteButton.dataset.id;
+                const sensorName = deleteButton.dataset.name;
+                
+                // إظهار شاشة التأكيد
+                showModal(sensorId, sensorName);
+            }
+        }
+
+        // --- 6. وظائف شاشة تأكيد الحذف (Modal) ---
+        function showModal(id, name) {
+            modalSensorNameTarget.textContent = name; // عرض اسم الحساس
+            confirmationModal.style.display = 'flex'; // إظهار الشاشة
+            // تخزين الـ ID الذي سيتم حذفه
+            confirmDeleteBtn.dataset.idToDelete = id; 
+        }
+
+        function hideModal() {
+            confirmationModal.style.display = 'none';
+            confirmDeleteBtn.dataset.idToDelete = '';
+            modalSensorNameTarget.textContent = '';
+        }
+
+        function executeDelete() {
+            const idToDelete = confirmDeleteBtn.dataset.idToDelete;
+            if (!idToDelete) return;
+
+            // 1. الحذف من القائمة الرئيسية
+            masterSensorList = masterSensorList.filter(sensor => sensor.id !== idToDelete);
+
+            // 2. حفظ القائمة الرئيسية المحدثة
+            saveSensorsToStorage();
+
+            // 3. تنظيف بيانات هذا الحساس من localStorage
+            localStorage.removeItem(`${idToDelete}-function`);
+            localStorage.removeItem(`${idToDelete}-faults`);
+            localStorage.removeItem(`${idToDelete}-test`);
+
+            // 4. إخفاء شاشة التأكيد
+            hideModal();
+
+            // 5. إعادة عرض القائمة (بالفلتر الحالي)
+            renderSensors(searchInput.value);
+        }
+
+        // إضافة مستمع لإخفاء المودال عند النقر خارج المحتوى
+        confirmationModal.addEventListener('click', (e) => {
+            if (e.target === confirmationModal) {
+                hideModal();
+            }
+        });
+
+
+        // --- 7. بدء تشغيل البرنامج ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // تحميل الحساسات
+            loadSensorsFromStorage();
+            // العرض لأول مرة
+            renderSensors();
+
+            // إضافة مستمع لنموذج الإضافة
+            addSensorForm.addEventListener('submit', handleAddSensor);
+
+            // إضافة مستمع للبحث
+            searchInput.addEventListener('input', (e) => {
+                renderSensors(e.target.value);
+            });
+
+            // إضافة مستمع لأزرار الحفظ والحذف (عبر التفويض)
+            sensorListContainer.addEventListener('click', handleCardClick);
+            
+            // إضافة مستمع لأزرار شاشة التأكيد
+            confirmDeleteBtn.addEventListener('click', executeDelete);
+            cancelDeleteBtn.addEventListener('click', hideModal);
+        });
+    </script>
+
+</body>
+</html>
